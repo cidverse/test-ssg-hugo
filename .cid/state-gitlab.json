@@ -1,0 +1,1057 @@
+{
+  "workflows": {
+    "Nightly": {
+      "version": "0.13.8",
+      "name": "Nightly",
+      "name_slug": "nightly",
+      "job_timeout": 20,
+      "default_branch": "main",
+      "container_runtime": "podman",
+      "workflow_key": "nightly",
+      "workflow_config": {
+        "type": "nightly",
+        "trigger_manual": true,
+        "trigger_cron": true,
+        "trigger_cron_schedule": "13 0 * * 0",
+        "trigger_schedule_branches": [
+          "main"
+        ],
+        "environment_pattern": "nightly-.*"
+      },
+      "network_global": [
+        "http://keyserver.ubuntu.com:443|GET,HEAD:/pks/lookup",
+        "github.com:443",
+        "api.github.com:443",
+        "codeload.github.com:443",
+        "objects.githubusercontent.com:443",
+        "raw.githubusercontent.com:443",
+        "release-assets.githubusercontent.com:443",
+        "http://ghcr.io:443|GET,HEAD:/v2/,/v2/**,/token",
+        "http://pkg-containers.githubusercontent.com:443|GET,HEAD"
+      ],
+      "plan": {
+        "name": "main",
+        "stages": [
+          "build",
+          "scan"
+        ],
+        "steps": [
+          {
+            "id": "0",
+            "name": "hugo-build [test-ssg-hugo]",
+            "slug": "hugo-build-test-ssg-hugo",
+            "stage": "build",
+            "scope": "module",
+            "action": "builtin://actions/hugo-build",
+            "module": "hugo-hugo-toml",
+            "module-dir": ".",
+            "access": {
+              "env": [
+                {
+                  "name": "CID_SITE_URL"
+                }
+              ],
+              "executables": [
+                {
+                  "name": "hugo",
+                  "constraint": "\u003e= 0.0.0-0"
+                }
+              ],
+              "network": [
+                "http://cdn.jsdelivr.net:443|GET,HEAD:/npm/**,/gh/**"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "docs",
+                  "format": "tar"
+                }
+              ]
+            },
+            "order": 0
+          },
+          {
+            "id": "1",
+            "name": "betterleaks-scan",
+            "slug": "betterleaks-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/betterleaks-scan",
+            "access": {
+              "executables": [
+                {
+                  "name": "betterleaks",
+                  "constraint": "\u003e= 0.0.0-0"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 1
+          },
+          {
+            "id": "2",
+            "name": "semgrep-scan",
+            "slug": "semgrep-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/semgrep-scan",
+            "access": {
+              "env": [
+                {
+                  "name": "SEMGREP_RULES"
+                },
+                {
+                  "name": "SEMGREP_APP_TOKEN",
+                  "secret": true
+                }
+              ],
+              "executables": [
+                {
+                  "name": "semgrep",
+                  "constraint": "\u003e= 0.0.0-0"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "network": [
+                "http://semgrep.dev:443|GET,HEAD|POST,PUT:/api/**"
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 2
+          },
+          {
+            "id": "3",
+            "name": "trivyfs-scan",
+            "slug": "trivyfs-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/trivyfs-scan",
+            "access": {
+              "executables": [
+                {
+                  "name": "trivy",
+                  "constraint": "\u003e 0.69.6"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "network": [
+                "http://mirror.gcr.io:443|GET,HEAD"
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 3
+          }
+        ]
+      },
+      "workflow_dependency": {
+        "pkg:docker/podman/stable?repository_url=quay.io": {
+          "id": "podman/stable",
+          "type": "docker",
+          "version": "v5.8.1-immutable",
+          "hash": "42d8b3d789333f07e631305325a02b4ab33c3f107413e04b612973a72f1d7deb",
+          "repository": "quay.io"
+        },
+        "pkg:github/cidverse/cid": {
+          "id": "cidverse/cid",
+          "type": "github",
+          "version": "0.13.8",
+          "hash": "c8070cf9111ebed00515c7a0da029208ef1423e49f46dc1c1eed1ba3eb6eb77c",
+          "gpg-fingerprint": "76A4948E69C62589C7B0AB84E414434DF5371FB6"
+        }
+      },
+      "ignore_files": [
+        "README.md",
+        "LICENSE",
+        ".gitignore",
+        ".gitattributes",
+        ".editorconfig",
+        "renovate.json",
+        "CODEOWNERS",
+        "SECURITY.md"
+      ]
+    },
+    "Pull Request": {
+      "version": "0.13.8",
+      "name": "Pull Request",
+      "name_slug": "pull-request",
+      "job_timeout": 20,
+      "default_branch": "main",
+      "container_runtime": "podman",
+      "workflow_key": "pull-request",
+      "workflow_config": {
+        "type": "pull-request",
+        "trigger_pull_request": true,
+        "trigger_pull_request_branches": [
+          "main"
+        ],
+        "environment_pattern": "pr-.*"
+      },
+      "network_global": [
+        "http://keyserver.ubuntu.com:443|GET,HEAD:/pks/lookup",
+        "github.com:443",
+        "api.github.com:443",
+        "codeload.github.com:443",
+        "objects.githubusercontent.com:443",
+        "raw.githubusercontent.com:443",
+        "release-assets.githubusercontent.com:443",
+        "http://ghcr.io:443|GET,HEAD:/v2/,/v2/**,/token",
+        "http://pkg-containers.githubusercontent.com:443|GET,HEAD"
+      ],
+      "plan": {
+        "name": "main",
+        "stages": [
+          "build",
+          "scan"
+        ],
+        "steps": [
+          {
+            "id": "0",
+            "name": "hugo-build [test-ssg-hugo]",
+            "slug": "hugo-build-test-ssg-hugo",
+            "stage": "build",
+            "scope": "module",
+            "action": "builtin://actions/hugo-build",
+            "module": "hugo-hugo-toml",
+            "module-dir": ".",
+            "access": {
+              "env": [
+                {
+                  "name": "CID_SITE_URL"
+                }
+              ],
+              "executables": [
+                {
+                  "name": "hugo",
+                  "constraint": "\u003e= 0.0.0-0"
+                }
+              ],
+              "network": [
+                "http://cdn.jsdelivr.net:443|GET,HEAD:/npm/**,/gh/**"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "docs",
+                  "format": "tar"
+                }
+              ]
+            },
+            "order": 0
+          },
+          {
+            "id": "1",
+            "name": "betterleaks-scan",
+            "slug": "betterleaks-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/betterleaks-scan",
+            "access": {
+              "executables": [
+                {
+                  "name": "betterleaks",
+                  "constraint": "\u003e= 0.0.0-0"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 1
+          },
+          {
+            "id": "2",
+            "name": "semgrep-scan",
+            "slug": "semgrep-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/semgrep-scan",
+            "access": {
+              "env": [
+                {
+                  "name": "SEMGREP_RULES"
+                },
+                {
+                  "name": "SEMGREP_APP_TOKEN",
+                  "secret": true
+                }
+              ],
+              "executables": [
+                {
+                  "name": "semgrep",
+                  "constraint": "\u003e= 0.0.0-0"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "network": [
+                "http://semgrep.dev:443|GET,HEAD|POST,PUT:/api/**"
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 2
+          },
+          {
+            "id": "3",
+            "name": "trivyfs-scan",
+            "slug": "trivyfs-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/trivyfs-scan",
+            "access": {
+              "executables": [
+                {
+                  "name": "trivy",
+                  "constraint": "\u003e 0.69.6"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "network": [
+                "http://mirror.gcr.io:443|GET,HEAD"
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 3
+          }
+        ]
+      },
+      "workflow_dependency": {
+        "pkg:docker/podman/stable?repository_url=quay.io": {
+          "id": "podman/stable",
+          "type": "docker",
+          "version": "v5.8.1-immutable",
+          "hash": "42d8b3d789333f07e631305325a02b4ab33c3f107413e04b612973a72f1d7deb",
+          "repository": "quay.io"
+        },
+        "pkg:github/cidverse/cid": {
+          "id": "cidverse/cid",
+          "type": "github",
+          "version": "0.13.8",
+          "hash": "c8070cf9111ebed00515c7a0da029208ef1423e49f46dc1c1eed1ba3eb6eb77c",
+          "gpg-fingerprint": "76A4948E69C62589C7B0AB84E414434DF5371FB6"
+        }
+      },
+      "ignore_files": [
+        "README.md",
+        "LICENSE",
+        ".gitignore",
+        ".gitattributes",
+        ".editorconfig",
+        "renovate.json",
+        "CODEOWNERS",
+        "SECURITY.md"
+      ]
+    },
+    "Release": {
+      "version": "0.13.8",
+      "name": "Release",
+      "name_slug": "release",
+      "job_timeout": 20,
+      "default_branch": "main",
+      "container_runtime": "podman",
+      "workflow_key": "release",
+      "workflow_config": {
+        "type": "release",
+        "trigger_manual": true,
+        "trigger_push": true,
+        "trigger_push_tags": [
+          "v[0-9]+.[0-9]+.[0-9]+"
+        ],
+        "environment_pattern": "release-.*"
+      },
+      "network_global": [
+        "http://keyserver.ubuntu.com:443|GET,HEAD:/pks/lookup",
+        "github.com:443",
+        "api.github.com:443",
+        "codeload.github.com:443",
+        "objects.githubusercontent.com:443",
+        "raw.githubusercontent.com:443",
+        "release-assets.githubusercontent.com:443",
+        "http://ghcr.io:443|GET,HEAD:/v2/,/v2/**,/token",
+        "http://pkg-containers.githubusercontent.com:443|GET,HEAD"
+      ],
+      "plan": {
+        "name": "main",
+        "stages": [
+          "build",
+          "scan",
+          "publish"
+        ],
+        "steps": [
+          {
+            "id": "0",
+            "name": "hugo-build [test-ssg-hugo]",
+            "slug": "hugo-build-test-ssg-hugo",
+            "stage": "build",
+            "scope": "module",
+            "action": "builtin://actions/hugo-build",
+            "module": "hugo-hugo-toml",
+            "module-dir": ".",
+            "access": {
+              "env": [
+                {
+                  "name": "CID_SITE_URL"
+                }
+              ],
+              "executables": [
+                {
+                  "name": "hugo",
+                  "constraint": "\u003e= 0.0.0-0"
+                }
+              ],
+              "network": [
+                "http://cdn.jsdelivr.net:443|GET,HEAD:/npm/**,/gh/**"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "docs",
+                  "format": "tar"
+                }
+              ]
+            },
+            "order": 0
+          },
+          {
+            "id": "1",
+            "name": "betterleaks-scan",
+            "slug": "betterleaks-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/betterleaks-scan",
+            "access": {
+              "executables": [
+                {
+                  "name": "betterleaks",
+                  "constraint": "\u003e= 0.0.0-0"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 1
+          },
+          {
+            "id": "2",
+            "name": "semgrep-scan",
+            "slug": "semgrep-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/semgrep-scan",
+            "access": {
+              "env": [
+                {
+                  "name": "SEMGREP_RULES"
+                },
+                {
+                  "name": "SEMGREP_APP_TOKEN",
+                  "secret": true
+                }
+              ],
+              "executables": [
+                {
+                  "name": "semgrep",
+                  "constraint": "\u003e= 0.0.0-0"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "network": [
+                "http://semgrep.dev:443|GET,HEAD|POST,PUT:/api/**"
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 2
+          },
+          {
+            "id": "3",
+            "name": "trivyfs-scan",
+            "slug": "trivyfs-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/trivyfs-scan",
+            "access": {
+              "executables": [
+                {
+                  "name": "trivy",
+                  "constraint": "\u003e 0.69.6"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "network": [
+                "http://mirror.gcr.io:443|GET,HEAD"
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 3
+          },
+          {
+            "id": "4",
+            "name": "changelog-generate",
+            "slug": "changelog-generate",
+            "stage": "publish",
+            "scope": "project",
+            "action": "builtin://actions/changelog-generate",
+            "run-after": [
+              "betterleaks-scan",
+              "hugo-build-test-ssg-hugo",
+              "semgrep-scan",
+              "trivyfs-scan"
+            ],
+            "run-after-by-name": [
+              "betterleaks-scan",
+              "hugo-build [test-ssg-hugo]",
+              "semgrep-scan",
+              "trivyfs-scan"
+            ],
+            "access": {},
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "changelog"
+                }
+              ]
+            },
+            "order": 4
+          },
+          {
+            "id": "5",
+            "name": "gitlab-release-publish",
+            "slug": "gitlab-release-publish",
+            "stage": "publish",
+            "scope": "project",
+            "action": "builtin://actions/gitlab-release-publish",
+            "run-after": [
+              "betterleaks-scan",
+              "changelog-generate",
+              "hugo-build-test-ssg-hugo",
+              "semgrep-scan",
+              "trivyfs-scan"
+            ],
+            "run-after-by-name": [
+              "betterleaks-scan",
+              "changelog-generate",
+              "hugo-build [test-ssg-hugo]",
+              "semgrep-scan",
+              "trivyfs-scan"
+            ],
+            "uses-output-of": [
+              "changelog-generate"
+            ],
+            "uses-output-of-by-name": [
+              "changelog-generate"
+            ],
+            "access": {
+              "env": [
+                {
+                  "name": "CI_JOB_TOKEN",
+                  "secret": true
+                },
+                {
+                  "name": "GITLAB_TOKEN"
+                },
+                {
+                  "name": "GITLAB_BOT_TOKEN"
+                }
+              ]
+            },
+            "inputs": {
+              "artifacts": [
+                {
+                  "type": "changelog"
+                },
+                {
+                  "type": "binary"
+                },
+                {
+                  "type": "signature",
+                  "format": "pgp"
+                },
+                {
+                  "type": "signature",
+                  "format": "sigstore"
+                },
+                {
+                  "type": "checksum",
+                  "format": "sha256"
+                },
+                {
+                  "type": "sbom",
+                  "format": "cyclonedx-json"
+                },
+                {
+                  "type": "sbom",
+                  "format": "spdx-json"
+                },
+                {
+                  "type": "maven-release-bundle",
+                  "format": "zip"
+                }
+              ]
+            },
+            "outputs": {},
+            "order": 5
+          },
+          {
+            "id": "6",
+            "name": "gitlab-pages-publish",
+            "slug": "gitlab-pages-publish",
+            "stage": "publish",
+            "scope": "project",
+            "action": "builtin://actions/gitlab-pages-publish",
+            "run-after": [
+              "betterleaks-scan",
+              "hugo-build-test-ssg-hugo",
+              "semgrep-scan",
+              "trivyfs-scan"
+            ],
+            "run-after-by-name": [
+              "betterleaks-scan",
+              "hugo-build [test-ssg-hugo]",
+              "semgrep-scan",
+              "trivyfs-scan"
+            ],
+            "uses-output-of": [
+              "hugo-build-test-ssg-hugo"
+            ],
+            "uses-output-of-by-name": [
+              "hugo-build [test-ssg-hugo]"
+            ],
+            "access": {
+              "env": [
+                {
+                  "name": "CID_PAGES_MODULE"
+                }
+              ],
+              "resources": [
+                "pages"
+              ]
+            },
+            "inputs": {
+              "artifacts": [
+                {
+                  "type": "docs",
+                  "format": "tar"
+                }
+              ]
+            },
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "pages",
+                  "format": "tar"
+                }
+              ]
+            },
+            "order": 6
+          }
+        ]
+      },
+      "workflow_dependency": {
+        "pkg:docker/podman/stable?repository_url=quay.io": {
+          "id": "podman/stable",
+          "type": "docker",
+          "version": "v5.8.1-immutable",
+          "hash": "42d8b3d789333f07e631305325a02b4ab33c3f107413e04b612973a72f1d7deb",
+          "repository": "quay.io"
+        },
+        "pkg:github/cidverse/cid": {
+          "id": "cidverse/cid",
+          "type": "github",
+          "version": "0.13.8",
+          "hash": "c8070cf9111ebed00515c7a0da029208ef1423e49f46dc1c1eed1ba3eb6eb77c",
+          "gpg-fingerprint": "76A4948E69C62589C7B0AB84E414434DF5371FB6"
+        }
+      },
+      "ignore_files": [
+        "README.md",
+        "LICENSE",
+        ".gitignore",
+        ".gitattributes",
+        ".editorconfig",
+        "renovate.json",
+        "CODEOWNERS",
+        "SECURITY.md"
+      ]
+    },
+    "Main": {
+      "version": "0.13.8",
+      "name": "Main",
+      "name_slug": "main",
+      "job_timeout": 20,
+      "default_branch": "main",
+      "container_runtime": "podman",
+      "workflow_key": "main",
+      "workflow_config": {
+        "type": "main",
+        "trigger_manual": true,
+        "trigger_push": true,
+        "trigger_push_branches": [
+          "main"
+        ]
+      },
+      "network_global": [
+        "http://keyserver.ubuntu.com:443|GET,HEAD:/pks/lookup",
+        "github.com:443",
+        "api.github.com:443",
+        "codeload.github.com:443",
+        "objects.githubusercontent.com:443",
+        "raw.githubusercontent.com:443",
+        "release-assets.githubusercontent.com:443",
+        "http://ghcr.io:443|GET,HEAD:/v2/,/v2/**,/token",
+        "http://pkg-containers.githubusercontent.com:443|GET,HEAD"
+      ],
+      "plan": {
+        "name": "main",
+        "stages": [
+          "build",
+          "scan"
+        ],
+        "steps": [
+          {
+            "id": "0",
+            "name": "hugo-build [test-ssg-hugo]",
+            "slug": "hugo-build-test-ssg-hugo",
+            "stage": "build",
+            "scope": "module",
+            "action": "builtin://actions/hugo-build",
+            "module": "hugo-hugo-toml",
+            "module-dir": ".",
+            "access": {
+              "env": [
+                {
+                  "name": "CID_SITE_URL"
+                }
+              ],
+              "executables": [
+                {
+                  "name": "hugo",
+                  "constraint": "\u003e= 0.0.0-0"
+                }
+              ],
+              "network": [
+                "http://cdn.jsdelivr.net:443|GET,HEAD:/npm/**,/gh/**"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "docs",
+                  "format": "tar"
+                }
+              ]
+            },
+            "order": 0
+          },
+          {
+            "id": "1",
+            "name": "betterleaks-scan",
+            "slug": "betterleaks-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/betterleaks-scan",
+            "access": {
+              "executables": [
+                {
+                  "name": "betterleaks",
+                  "constraint": "\u003e= 0.0.0-0"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 1
+          },
+          {
+            "id": "2",
+            "name": "semgrep-scan",
+            "slug": "semgrep-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/semgrep-scan",
+            "access": {
+              "env": [
+                {
+                  "name": "SEMGREP_RULES"
+                },
+                {
+                  "name": "SEMGREP_APP_TOKEN",
+                  "secret": true
+                }
+              ],
+              "executables": [
+                {
+                  "name": "semgrep",
+                  "constraint": "\u003e= 0.0.0-0"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "network": [
+                "http://semgrep.dev:443|GET,HEAD|POST,PUT:/api/**"
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 2
+          },
+          {
+            "id": "3",
+            "name": "trivyfs-scan",
+            "slug": "trivyfs-scan",
+            "stage": "scan",
+            "scope": "project",
+            "action": "builtin://actions/trivyfs-scan",
+            "access": {
+              "executables": [
+                {
+                  "name": "trivy",
+                  "constraint": "\u003e 0.69.6"
+                },
+                {
+                  "name": "gitlab-sarif-converter"
+                }
+              ],
+              "network": [
+                "http://mirror.gcr.io:443|GET,HEAD"
+              ],
+              "resources": [
+                "security-events"
+              ]
+            },
+            "inputs": {},
+            "outputs": {
+              "artifacts": [
+                {
+                  "type": "report",
+                  "format": "sarif"
+                },
+                {
+                  "type": "report",
+                  "format": "gl-codequality"
+                }
+              ]
+            },
+            "order": 3
+          }
+        ]
+      },
+      "workflow_dependency": {
+        "pkg:docker/podman/stable?repository_url=quay.io": {
+          "id": "podman/stable",
+          "type": "docker",
+          "version": "v5.8.1-immutable",
+          "hash": "42d8b3d789333f07e631305325a02b4ab33c3f107413e04b612973a72f1d7deb",
+          "repository": "quay.io"
+        },
+        "pkg:github/cidverse/cid": {
+          "id": "cidverse/cid",
+          "type": "github",
+          "version": "0.13.8",
+          "hash": "c8070cf9111ebed00515c7a0da029208ef1423e49f46dc1c1eed1ba3eb6eb77c",
+          "gpg-fingerprint": "76A4948E69C62589C7B0AB84E414434DF5371FB6"
+        }
+      },
+      "ignore_files": [
+        "README.md",
+        "LICENSE",
+        ".gitignore",
+        ".gitattributes",
+        ".editorconfig",
+        "renovate.json",
+        "CODEOWNERS",
+        "SECURITY.md"
+      ]
+    }
+  }
+}
