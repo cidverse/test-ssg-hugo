@@ -1,0 +1,40 @@
+baseURL = "https://example.org/"
+title = "Hello Hugo"
+enableGitInfo = false
+
+[module]
+  [[module.imports]]
+    path = "github.com/imfing/hextra"
+
+[markup.goldmark.renderer]
+  unsafe = true
+
+[markup.highlight]
+  noClasses = false
+
+[params]
+  description = "A minimal Hugo demo site using the Hextra theme."
+
+  [params.navbar]
+    displayTitle = true
+    displayLogo = false
+
+  [params.footer]
+    displayCopyright = false
+    displayPoweredBy = true
+
+[[menu.main]]
+  name = "Docs"
+  pageRef = "/docs"
+  weight = 10
+
+[[menu.main]]
+  name = "About"
+  pageRef = "/about"
+  weight = 20
+
+[[menu.main]]
+  name = "Search"
+  weight = 30
+  [menu.main.params]
+    type = "search"
